@@ -1,0 +1,39 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>ECHO ARCHIVE - 内部系统</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="terminal">
+    <h1>ECHO ARCHIVE</h1>
+    <p class="sub">INTERNAL ACCESS TERMINAL // v2.4.1</p>
+    <div class="login-box">
+      <label>操作员编号</label>
+      <input type="text" id="user" placeholder="OP-XXXX">
+      <label>访问密钥</label>
+      <input type="password" id="pass" placeholder="••••••••">
+      <button onclick="checkLogin()">验证身份</button>
+    </div>
+    <p id="msg" class="msg"></p>
+    <!-- 线索：试试看源码？密钥也许不在这里 -->
+    <!-- hint: the first door is not locked. try /archive.html -->
+  </div>
+  <script>
+    function checkLogin() {
+      const u = document.getElementById('user').value.trim();
+      const p = document.getElementById('pass').value.trim();
+      const msg = document.getElementById('msg');
+      if (u === 'guest' && p === 'echo') {
+        msg.textContent = '身份确认。正在跳转档案库...';
+        setTimeout(() => location.href = 'archive.html', 1200);
+      } else {
+        msg.textContent = '访问被拒绝。错误代码: E-403';
+      }
+    }
+  </script>
+</body>
+</html>
+```

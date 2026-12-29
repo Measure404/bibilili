@@ -29,7 +29,7 @@
     width: 42px; height: 42px; border-radius: 50%;
     background: #e9e3f8;
     display: flex; align-items: center; justify-content: center;
-    font-size: 24px;
+    overflow: hidden;
   }
   .title { font-size: 18px; font-weight: 600; color: #333; }
   .title span { color: #9b7fe0; margin-left: 4px; font-weight: 700; }
@@ -64,12 +64,6 @@
     color: #1a1a1a;
     border-top-right-radius: 4px;
   }
-  .time {
-    font-size: 11px;
-    color: #aaa;
-    margin-top: 4px;
-    text-align: right;
-  }
   .input-bar {
     display: flex;
     align-items: center;
@@ -99,7 +93,6 @@
   }
   button.send:active { transform: scale(.95); }
 
-  /* ===== 恐怖结局弹窗层 ===== */
   #overlay {
     position: fixed;
     inset: 0;
@@ -160,8 +153,8 @@
 
 <header>
   <div class="avatar">
-  <img src="cat.jpg" alt="小满" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
-</div>
+    <img src="cat.jpg" alt="小满" style="width:100%;height:100%;object-fit:cover;">
+  </div>
   <div class="title">小满 <span>AI</span></div>
 </header>
 
@@ -189,7 +182,6 @@ const sendBtn = document.getElementById('sendBtn');
 let turn = 0;
 let ended = false;
 
-// 读取真实浏览器信息（公开信息）
 const ua = navigator.userAgent;
 let browserName = "未知浏览器";
 if (ua.includes("Chrome")) browserName = "Chrome";
@@ -207,18 +199,14 @@ const now = new Date();
 const hour = now.getHours();
 const timeStr = `${hour}:${String(now.getMinutes()).padStart(2,'0')}`;
 
-// 关键词回复（基础版，可随时扩充）
 function getReply(text) {
   const t = text.trim().toLowerCase();
 
-  // 触发结局
   if (/关掉|退出|删除|再见|不要你|滚|闭嘴|关了你/.test(t)) {
     return "__TRIGGER_END__";
   }
-
-  // 正常/引导
-  if (/你好|在吗|嗨|hello|hi/.test(t)) {
-    return "喵~ 小满在的！今天过得怎么样呀？";
+  if (/你好|在吗|嗨|hello|hi|开心|不开心|难过/.test(t)) {
+    return "喵~ 小满在的！不管开心还是难过，小满都会陪着你哦。";
   }
   if (/你是谁|名字|叫什么/.test(t)) {
     return "我是小满，一只陪你聊天的黑猫 AI 呀。";
@@ -248,7 +236,6 @@ function getReply(text) {
     return "镜子里的人不是你哦。小满看到的，才是最真实的你。";
   }
 
-  // 默认回复：随轮数递进
   if (turn < 3) {
     return "抱歉，小满现在还不知道哦。你可以问问我“今天心情”或者“你是谁”~";
   }
@@ -290,7 +277,6 @@ function send() {
 
     addMsg(reply, 'ai');
 
-    // 第 7 轮后进入渗透阶段：偶尔弹一次假权限提示
     if (turn === 7) {
       setTimeout(() => {
         addMsg("小满想更懂你一点，可以允许小满访问设备信息吗？", 'ai');
@@ -304,5 +290,9 @@ input.addEventListener('keydown', e => {
   if (e.key === 'Enter') send();
 });
 
-// ============ 恐怖结局 ============
-funct
+function triggerHorror() {
+  const overlay = document.getElementById('overlay');
+  overlay.style.display = 'block';
+  document.body.style.cursor = 'none';
+
+  const messag

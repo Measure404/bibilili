@@ -211,37 +211,48 @@ function cnToNumber(str) {
   return total || null;
 }
 
-// 提取一个混合数字（阿拉伯/中文）对应的值
-function extractMixedNumber(text, pattern) {
-  const match = text.match(pattern);
-  if (!match) return null;
-  const raw = match[1] || match[2] || match[0];
-  const cleaned = raw.replace(/[^\d零一二两三四五六七八九十百千]/g, '');
-  return cnToNumber(cleaned);
+// 把句子里的中文数字全部转成阿拉伯数字
+function replaceChineseNumbers(text) {
+  return text.replace(/[零一二两三四五六七八九十百千]+/g, (match) => {
+    const n = cnToNumber(match);
+    return n !== null ? String(n) : match;
+  });
 }
 
 function parseUserData(text) {
-  // 年龄：支持 16岁 / 十六岁 / 年龄16 / 年龄十六
-  const ageVal = extractMixedNumber(text, /([0-9零一二两三四五六七八九十百千]{1,4})\s*岁|年龄[是为：:\s]*([0-9零一二两三四五六七八九十百千]{1,4})/);
-  if (ageVal !== null && ageVal >= 1 && ageVal <= 120) userAge = ageVal;
+  // 中文数字统一转阿拉伯数字
+  const normalized = replaceChineseNumbers(text);
 
-  // 身高：支持 170cm / 170厘米 / 一米七 / 一米七五
-  const heightCm = extractMixedNumber(text, /([0-9零一二两三四五六七八九十百千]{2,4})\s*(cm|厘米|公分)/i);
-  if (heightCm !== null && heightCm >= 80 && heightCm <= 250) userHeight = heightCm;
+  // 年龄：支持 16岁 / 年龄16 / 年龄是16 / 十六岁 / 我今年16
+  let ageMatch = normalized.match(/(?:年龄|岁数|今年)[是为：:\s]*(\d{1,3})/);
+  if (!ageMatch) ageMatch = normalized.match(/(\d{1,3})\s*岁/);
+  if (ageMatch) {
+    const a = Number(ageMatch[1]);
+    if (a >= 1 && a <= 120) userAge = a;
+  }
 
-  const meterMatch = text.match(/([0-9零一二两三四五六七八九])\s*米\s*([0-9零一二两三四五六七八九])?/);
-  if (meterMatch && userHeight === null) {
-    const m = cnToNumber(meterMatch[1]);
-    const dm = meterMatch[2] ? cnToNumber(meterMatch[2]) : 0;
+  // 身高：支持 170cm / 170厘米 / 身高170 / 一米七 / 1米75
+  let hMatch = normalized.match(/(?:身高|高)[是为：:\s]*(\d{2,3})/);
+  if (!hMatch) hMatch = normalized.match(/(\d{2,3})\s*(?:cm|厘米|公分)/i);
+  if (hMatch) {
+    const h = Number(hMatch[1]);
+    if (h >= 80 && h <= 250) userHeight = h;
+  }
+
+  const meterMatch = normalized.match(/(\d)\s*米\s*(\d)?/);
+  if (meterMatch && !userHeight) {
+    const m = Number(meterMatch[1]);
+    const dm = meterMatch[2] ? Number(meterMatch[2]) : 0;
     if (m >= 1 && m <= 2) userHeight = m * 100 + dm * 10;
   }
 
-  // 体重：支持 100kg / 一百公斤 / 100斤 / 一百斤
-  const weightMatch = text.match(/([0-9零一二两三四五六七八九十百千]{1,4}(?:\.\d+)?)\s*(kg|公斤|千克|斤)/i);
-  if (weightMatch) {
-    const raw = weightMatch[1];
-    let w = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : cnToNumber(raw);
-    if (weightMatch[2].includes('斤') && !weightMatch[2].includes('公斤')) w = w / 2;
+  // 体重：支持 70公斤 / 重70kg / 体重是70 / 七十公斤 / 140斤
+  let wMatch = normalized.match(/(?:体重|重达|重)[是为：:\s]*(\d{2,3}(?:\.\d+)?)/);
+  if (!wMatch) wMatch = normalized.match(/(\d{2,3}(?:\.\d+)?)\s*(?:kg|公斤|千克|斤)/i);
+  if (wMatch) {
+    let w = Number(wMatch[1]);
+    // 单独检查单位
+    if (/斤/.test(wMatch[0]) && !/公斤/.test(wMatch[0])) w = w / 2;
     if (w >= 20 && w <= 300) userWeight = w;
   }
 }

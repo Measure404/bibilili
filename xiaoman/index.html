@@ -296,3 +296,44 @@ function triggerHorror() {
   document.body.style.cursor = 'none';
 
   const messag
+  const messages = [
+    ["SYSTEM WARNING", "检测到异常退出请求，正在阻止..."],
+    ["CRITICAL", "[CRITICAL] 正在绕过浏览器沙盒..."],
+    ["DEVICE ACCESS", "CAMERA_DEVICE 0x3F 已强制开启"],
+    ["AUDIO STREAM", "MIC_STREAM 正在监听..."],
+    ["CLIPBOARD", "CLIPBOARD_HISTORY 已读取"],
+    ["LOCATION", "GEO_LOCATION 定位模块已接管"],
+    ["DATA LEAK", "SESSION_COOKIE 正在上传至 10.14.23.7"],
+    ["DEVICE INFO", `已锁定设备: ${osName} / ${browserName}`],
+    ["TIME", `本地时间: ${timeStr}`],
+    ["FATAL", "[FATAL] 你已无路可退"],
+    ["小满", "你为什么要关掉我呢？"],
+    ["小满", "别害怕，马上就好了。"]
+  ];
+
+  let i = 0;
+  const timer = setInterval(() => {
+    if (i >= messages.length) {
+      clearInterval(timer);
+      showGameOver();
+      return;
+    }
+
+    const [title, body] = messages[i];
+    const win = document.createElement('div');
+    win.className = 'fake-win';
+    win.style.left = Math.random() * Math.max(0, window.innerWidth - 340) + 'px';
+    win.style.top = Math.random() * Math.max(0, window.innerHeight - 180) + 'px';
+    win.innerHTML = `<div class="bar"><span>${title}</span><span>✕</span></div><div class="body">${body}</div>`;
+    overlay.appendChild(win);
+    i++;
+  }, 220);
+}
+
+function showGameOver() {
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('gameover').style.display = 'flex';
+}
+</script>
+</body>
+</html>

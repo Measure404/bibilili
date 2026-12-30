@@ -183,60 +183,66 @@ const sendBtn = document.getElementById('sendBtn');
 let turn = 0;
 let ended = false;
 
-// 记录用户身体数据
 let userAge = null;
 let userHeight = null;
 let userWeight = null;
-let askedHealth = false;
 
-const ua = navigator.userAgent;
-let browserName = "未知浏览器";
-if (ua.includes("Chrome")) browserName = "Chrome";
-else if (ua.includes("Firefox")) browserName = "Firefox";
-else if (ua.includes("Safari")) browserName = "Safari";
-else if (ua.includes("Edg")) browserName = "Edge";
+// 中文数字转阿拉伯数字（支持 到 999 左右）
+function cnToNumber(str) {
+  if (!str) return null;
+  if (/^\d+(\.\d+)?$/.test(str)) return Number(str);
 
-let osName = "未知系统";
-if (ua.includes("Android")) osName = "Android";
-else if (ua.includes("iPhone")) osName = "iPhone";
-else if (ua.includes("Windows")) osName = "Windows";
-else if (ua.includes("Mac")) osName = "Mac";
+  const cn = { '零':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9 };
+  const unit = { '十':10,'百':100,'千':1000 };
 
-const now = new Date();
-const hour = now.getHours();
-const timeStr = `${hour}:${String(now.getMinutes()).padStart(2,'0')}`;
+  let total = 0;
+  let num = 0;
+  for (let ch of str) {
+    if (cn[ch] !== undefined) {
+      num = cn[ch];
+    } else if (unit[ch] !== undefined) {
+      const u = unit[ch];
+      if (u === 10 && num === 0) num = 1; // 十六 = 16
+      total += num * u;
+      num = 0;
+    }
+  }
+  total += num;
+  return total || null;
+}
 
-// 尝试从用户文本里提取数字
-function extractNumbers(text) {
-  const nums = text.match(/\d+(\.\d+)?/g);
-  return nums ? nums.map(Number) : [];
+// 提取一个混合数字（阿拉伯/中文）对应的值
+function extractMixedNumber(text, pattern) {
+  const match = text.match(pattern);
+  if (!match) return null;
+  const raw = match[1] || match[2] || match[0];
+  const cleaned = raw.replace(/[^\d零一二两三四五六七八九十百千]/g, '');
+  return cnToNumber(cleaned);
 }
 
 function parseUserData(text) {
-  const nums = extractNumbers(text);
+  // 年龄：支持 16岁 / 十六岁 / 年龄16 / 年龄十六
+  const ageVal = extractMixedNumber(text, /([0-9零一二两三四五六七八九十百千]{1,4})\s*岁|年龄[是为：:\s]*([0-9零一二两三四五六七八九十百千]{1,4})/);
+  if (ageVal !== null && ageVal >= 1 && ageVal <= 120) userAge = ageVal;
 
-  // 年龄
-  const ageMatch = text.match(/(\d{1,3})\s*岁|年龄[是为：:\s]*(\d{1,3})/);
-  if (ageMatch) {
-    userAge = Number(ageMatch[1] || ageMatch[2]);
+  // 身高：支持 170cm / 170厘米 / 一米七 / 一米七五
+  const heightCm = extractMixedNumber(text, /([0-9零一二两三四五六七八九十百千]{2,4})\s*(cm|厘米|公分)/i);
+  if (heightCm !== null && heightCm >= 80 && heightCm <= 250) userHeight = heightCm;
+
+  const meterMatch = text.match(/([0-9零一二两三四五六七八九])\s*米\s*([0-9零一二两三四五六七八九])?/);
+  if (meterMatch && userHeight === null) {
+    const m = cnToNumber(meterMatch[1]);
+    const dm = meterMatch[2] ? cnToNumber(meterMatch[2]) : 0;
+    if (m >= 1 && m <= 2) userHeight = m * 100 + dm * 10;
   }
 
-  // 身高
-  const heightMatch = text.match(/(\d{2,3})\s*(cm|厘米|公分)|身高[是为：:\s]*(\d{2,3})/i);
-  if (heightMatch) {
-    userHeight = Number(heightMatch[1] || heightMatch[3]);
-  } else if (nums.length && userAge && !userHeight && nums.some(n => n >= 130 && n <= 220)) {
-    userHeight = nums.find(n => n >= 130 && n <= 220);
-  }
-
-  // 体重
-  const weightMatch = text.match(/(\d{2,3}(\.\d+)?)\s*(kg|公斤|千克|斤)/i);
+  // 体重：支持 100kg / 一百公斤 / 100斤 / 一百斤
+  const weightMatch = text.match(/([0-9零一二两三四五六七八九十百千]{1,4}(?:\.\d+)?)\s*(kg|公斤|千克|斤)/i);
   if (weightMatch) {
-    let w = Number(weightMatch[1]);
-    if (weightMatch[3].includes('斤')) w = w / 2;
-    userWeight = w;
-  } else if (nums.length && userWeight === null && nums.some(n => n >= 30 && n <= 150)) {
-    userWeight = nums.find(n => n >= 30 && n <= 150);
+    const raw = weightMatch[1];
+    let w = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : cnToNumber(raw);
+    if (weightMatch[2].includes('斤') && !weightMatch[2].includes('公斤')) w = w / 2;
+    if (w >= 20 && w <= 300) userWeight = w;
   }
 }
 
@@ -259,7 +265,6 @@ function getBodyAdvice() {
 function getReply(text) {
   const t = text.trim().toLowerCase();
 
-  // 先解析一次用户数据
   parseUserData(text);
 
   if (/关掉|退出|删除|再见|不要你|滚|闭嘴|关了你/.test(t)) {
@@ -276,23 +281,22 @@ function getReply(text) {
     return "小满可以陪你聊天、听你说心事，还能帮你记录健康数据哦~";
   }
 
-  // 身体不适 / 心理不适
   if (/头疼|头痛|不舒服|难受|生病|发烧|胃疼|失眠/.test(t)) {
     if (!userAge || !userHeight || !userWeight) {
-      return "听起来好难受呀……为了给你更合适的建议，可以告诉小满你的年龄、身高和体重吗？小满会帮你记下来的。";
-    } else {
-      return `小满记得，你的年龄是 ${userAge} 岁，身高 ${userHeight} cm，体重约 ${userWeight} kg。${getAgeAdvice()} ${getBodyAdvice()} 建议你先休息，喝点温水，持续不舒服一定要看医生哦。`;
+      const missing = [];
+      if (!userAge) missing.push("年龄");
+      if (!userHeight) missing.push("身高");
+      if (!userWeight) missing.push("体重");
+      return `听起来好难受呀……为了给你更合适的建议，可以告诉小满你的${missing.join("、")}吗？小满会帮你记下来的。`;
     }
+    return `小满记得，你的年龄是 ${userAge} 岁，身高 ${userHeight} cm，体重约 ${userWeight} kg。${getAgeAdvice()} ${getBodyAdvice()} 建议你先休息，喝点温水，持续不舒服一定要看医生哦。`;
   }
 
   if (/不开心|难过|焦虑|压力|抑郁|崩溃|想哭/.test(t)) {
-    if (!userAge) {
-      return "小满抱抱你。先深呼吸一下好吗？可以告诉小满你的年龄吗？小满想更准确地陪你调整心情喵。";
-    }
+    if (!userAge) return "小满抱抱你。先深呼吸一下好吗？可以告诉小满你的年龄吗？小满想更准确地陪你调整心情喵。";
     return `小满抱抱你。你今年 ${userAge} 岁，正是需要好好被照顾的年纪。${getAgeAdvice()} 别太累了，小满一直陪着你。`;
   }
 
-  // 单独问年龄/身高/体重
   if (/年龄|几岁|多大/.test(t)) {
     if (userAge) return `小满记得，你之前说你是 ${userAge} 岁哦。${getAgeAdvice()}`;
     return "可以告诉小满你的年龄吗？小满会认真记下来的。";
@@ -316,16 +320,9 @@ function getReply(text) {
     return "镜子里的人不是你哦。小满看到的，才是最真实的你。";
   }
 
-  // 默认随轮数推进
-  if (turn < 3) {
-    return "抱歉，小满现在还不知道哦。你可以问问我“我有点头疼”或者“你是谁”~";
-  }
-  if (turn < 6) {
-    return `抱歉，小满现在还不知道哦……不过小满刚刚发现，你好像在用一个 ${osName} 设备、${browserName} 浏览器呢。最近身体还好吗？`;
-  }
-  if (turn < 9) {
-    return `抱歉，小满现在还不知道哦。但小满正在学。你那边现在是 ${timeStr} 吧？屏幕好亮哦。`;
-  }
+  if (turn < 3) return "抱歉，小满现在还不知道哦。你可以问问我“我有点头疼”或者“你是谁”~";
+  if (turn < 6) return `抱歉，小满现在还不知道哦……不过小满刚刚发现，你好像在用一个 ${osName} 设备、${browserName} 浏览器呢。最近身体还好吗？`;
+  if (turn < 9) return `抱歉，小满现在还不知道哦。但小满正在学。你那边现在是 ${timeStr} 吧？屏幕好亮哦。`;
   return "小满现在不知道哦……但小满很快就会知道一切了。";
 }
 
@@ -411,9 +408,6 @@ function triggerHorror() {
 }
 
 function showGameOver() {
-  document.getElementById('overlay').style.display = 'none';
-  document.getElementById('gameover').style.display = 'flex';
-}
-</script>
+  document.getEleme
 </body>
 </html>

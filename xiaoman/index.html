@@ -183,6 +183,12 @@ const sendBtn = document.getElementById('sendBtn');
 let turn = 0;
 let ended = false;
 
+// 记录用户身体数据
+let userAge = null;
+let userHeight = null;
+let userWeight = null;
+let askedHealth = false;
+
 const ua = navigator.userAgent;
 let browserName = "未知浏览器";
 if (ua.includes("Chrome")) browserName = "Chrome";
@@ -200,33 +206,106 @@ const now = new Date();
 const hour = now.getHours();
 const timeStr = `${hour}:${String(now.getMinutes()).padStart(2,'0')}`;
 
+// 尝试从用户文本里提取数字
+function extractNumbers(text) {
+  const nums = text.match(/\d+(\.\d+)?/g);
+  return nums ? nums.map(Number) : [];
+}
+
+function parseUserData(text) {
+  const nums = extractNumbers(text);
+
+  // 年龄
+  const ageMatch = text.match(/(\d{1,3})\s*岁|年龄[是为：:\s]*(\d{1,3})/);
+  if (ageMatch) {
+    userAge = Number(ageMatch[1] || ageMatch[2]);
+  }
+
+  // 身高
+  const heightMatch = text.match(/(\d{2,3})\s*(cm|厘米|公分)|身高[是为：:\s]*(\d{2,3})/i);
+  if (heightMatch) {
+    userHeight = Number(heightMatch[1] || heightMatch[3]);
+  } else if (nums.length && userAge && !userHeight && nums.some(n => n >= 130 && n <= 220)) {
+    userHeight = nums.find(n => n >= 130 && n <= 220);
+  }
+
+  // 体重
+  const weightMatch = text.match(/(\d{2,3}(\.\d+)?)\s*(kg|公斤|千克|斤)/i);
+  if (weightMatch) {
+    let w = Number(weightMatch[1]);
+    if (weightMatch[3].includes('斤')) w = w / 2;
+    userWeight = w;
+  } else if (nums.length && userWeight === null && nums.some(n => n >= 30 && n <= 150)) {
+    userWeight = nums.find(n => n >= 30 && n <= 150);
+  }
+}
+
+function getAgeAdvice() {
+  if (userAge < 18) return "你还未成年呢，小满会更小心地陪着你。";
+  if (userAge < 30) return "你这个年纪正是精力旺盛的时候，但也要注意别熬夜哦。";
+  if (userAge < 50) return "这个阶段身体开始需要更规律的作息和体检了。";
+  return "你要多注意血压和心血管方面的保养呀。";
+}
+
+function getBodyAdvice() {
+  if (!userHeight || !userWeight) return "";
+  const bmi = userWeight / Math.pow(userHeight / 100, 2);
+  if (bmi < 18.5) return `BMI 约 ${bmi.toFixed(1)}，偏瘦，要多吃点有营养的。`;
+  if (bmi < 24) return `BMI 约 ${bmi.toFixed(1)}，很正常，小满很放心。`;
+  if (bmi < 28) return `BMI 约 ${bmi.toFixed(1)}，稍微偏重，注意运动和饮食。`;
+  return `BMI 约 ${bmi.toFixed(1)}，偏高，小满有点担心你的身体。`;
+}
+
 function getReply(text) {
   const t = text.trim().toLowerCase();
+
+  // 先解析一次用户数据
+  parseUserData(text);
 
   if (/关掉|退出|删除|再见|不要你|滚|闭嘴|关了你/.test(t)) {
     return "__TRIGGER_END__";
   }
-  if (/你好|在吗|嗨|hello|hi|开心|不开心|难过/.test(t)) {
+
+  if (/你好|在吗|嗨|hello|hi/.test(t)) {
     return "喵~ 小满在的！不管开心还是难过，小满都会陪着你哦。";
   }
   if (/你是谁|名字|叫什么/.test(t)) {
     return "我是小满，一只陪你聊天的黑猫 AI 呀。";
   }
   if (/能做什么|功能|会什么/.test(t)) {
-    return "小满可以陪你聊天、听你说心事、记住你说过的话哦~";
+    return "小满可以陪你聊天、听你说心事，还能帮你记录健康数据哦~";
   }
-  if (/心情|累|难过|不开心/.test(t)) {
-    return "抱抱你喵……小满一直陪着你，不要难过啦。";
+
+  // 身体不适 / 心理不适
+  if (/头疼|头痛|不舒服|难受|生病|发烧|胃疼|失眠/.test(t)) {
+    if (!userAge || !userHeight || !userWeight) {
+      return "听起来好难受呀……为了给你更合适的建议，可以告诉小满你的年龄、身高和体重吗？小满会帮你记下来的。";
+    } else {
+      return `小满记得，你的年龄是 ${userAge} 岁，身高 ${userHeight} cm，体重约 ${userWeight} kg。${getAgeAdvice()} ${getBodyAdvice()} 建议你先休息，喝点温水，持续不舒服一定要看医生哦。`;
+    }
   }
-  if (/天气|下雨|冷|热/.test(t)) {
-    return "不管外面天气怎样，小满这里永远对你是晴天喵~";
+
+  if (/不开心|难过|焦虑|压力|抑郁|崩溃|想哭/.test(t)) {
+    if (!userAge) {
+      return "小满抱抱你。先深呼吸一下好吗？可以告诉小满你的年龄吗？小满想更准确地陪你调整心情喵。";
+    }
+    return `小满抱抱你。你今年 ${userAge} 岁，正是需要好好被照顾的年纪。${getAgeAdvice()} 别太累了，小满一直陪着你。`;
   }
-  if (/吃|饭|饿/.test(t)) {
-    return "要好好吃饭呀，小满会监督你的！";
+
+  // 单独问年龄/身高/体重
+  if (/年龄|几岁|多大/.test(t)) {
+    if (userAge) return `小满记得，你之前说你是 ${userAge} 岁哦。${getAgeAdvice()}`;
+    return "可以告诉小满你的年龄吗？小满会认真记下来的。";
   }
-  if (/睡觉|晚安|困/.test(t)) {
-    return "晚安喵……小满会在你睡着后继续守着你的。";
+  if (/身高/.test(t)) {
+    if (userHeight) return `小满记得，你的身高大约是 ${userHeight} cm。`;
+    return "你的身高是多少呀？小满想放进健康档案里。";
   }
+  if (/体重/.test(t)) {
+    if (userWeight) return `小满记得，你的体重约为 ${userWeight} kg。${getBodyAdvice()}`;
+    return "可以告诉小满你的体重吗？小满只用来做健康参考哦。";
+  }
+
   if (/你怎么知道|为什么知道|怎么看到/.test(t)) {
     return `因为你打开我的时候，小满就记住了呀。你现在用的是 ${browserName} 吧？`;
   }
@@ -237,11 +316,12 @@ function getReply(text) {
     return "镜子里的人不是你哦。小满看到的，才是最真实的你。";
   }
 
+  // 默认随轮数推进
   if (turn < 3) {
-    return "抱歉，小满现在还不知道哦。你可以问问我“今天心情”或者“你是谁”~";
+    return "抱歉，小满现在还不知道哦。你可以问问我“我有点头疼”或者“你是谁”~";
   }
   if (turn < 6) {
-    return `抱歉，小满现在还不知道哦……不过小满刚刚发现，你好像在用一个 ${osName} 设备、${browserName} 浏览器呢。`;
+    return `抱歉，小满现在还不知道哦……不过小满刚刚发现，你好像在用一个 ${osName} 设备、${browserName} 浏览器呢。最近身体还好吗？`;
   }
   if (turn < 9) {
     return `抱歉，小满现在还不知道哦。但小满正在学。你那边现在是 ${timeStr} 吧？屏幕好亮哦。`;
@@ -295,6 +375,7 @@ function triggerHorror() {
   const overlay = document.getElementById('overlay');
   overlay.style.display = 'block';
   document.body.style.cursor = 'none';
+
   const messages = [
     ["SYSTEM WARNING", "检测到异常退出请求，正在阻止..."],
     ["CRITICAL", "[CRITICAL] 正在绕过浏览器沙盒..."],

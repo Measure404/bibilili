@@ -298,7 +298,32 @@ function getBodyAdvice() {
 function getReply(text) {
   const t = text.trim().toLowerCase();
 
+  const prevAge = userAge;
+  const prevHeight = userHeight;
+  const prevWeight = userWeight;
+
   parseUserData(text);
+
+  // 只要这一句识别到了新数据，立刻反馈
+  if (userAge !== prevAge || userHeight !== prevHeight || userWeight !== prevWeight) {
+    let msg = "嗯嗯，小满记住啦。";
+    if (userAge !== prevAge && userAge) msg += `年龄 ${userAge} 岁，`;
+    if (userHeight !== prevHeight && userHeight) msg += `身高 ${userHeight} cm，`;
+    if (userWeight !== prevWeight && userWeight) msg += `体重 ${userWeight} kg，`;
+
+    // 如果还没收集齐，提醒还缺什么
+    const missing = [];
+    if (!userAge) missing.push("年龄");
+    if (!userHeight) missing.push("身高");
+    if (!userWeight) missing.push("体重");
+
+    if (missing.length > 0) {
+      msg += `还差${missing.join("、")}，可以继续告诉小满哦。`;
+    } else {
+      msg += `${getAgeAdvice()} ${getBodyAdvice()}`;
+    }
+    return msg;
+  }
 
   if (/关掉|退出|删除|再见|不要你|滚|闭嘴|关了你/.test(t)) {
     return "__TRIGGER_END__";
